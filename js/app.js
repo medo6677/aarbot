@@ -48,9 +48,10 @@ function escapeHtml(value) {
   });
 }
 
-function refreshIcons() {
+function refreshIcons(root = null) {
   if (window.lucide && typeof window.lucide.createIcons === 'function') {
-    window.lucide.createIcons();
+    if (root) window.lucide.createIcons({ nodes: [root] });
+    else window.lucide.createIcons();
   }
 }
 
@@ -2057,7 +2058,12 @@ async function startCamFallbackMode() {
 
   try {
     camFallbackStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30, max: 30 },
+      },
       audio: false,
     });
     if (state.mode !== 'ar' || state.arBackend !== 'cam') {
@@ -2641,6 +2647,18 @@ function init() {
     els.xrScene.setAttribute('xr-tabletop', '');
     xrRenderer = createArenaRenderer({ sceneEl: els.xrScene, rootEl: els.xrRoot, surfaceMode: 'tabletop' });
   }
+
+  // Cap WebGL pixel ratio on mobile AR scenes to avoid 3x DPR GPU lag
+  [els.xrScene, els.arScene].forEach((scene) => {
+    if (!scene) return;
+    const capDpr = () => {
+      try {
+        scene.renderer?.setPixelRatio?.(Math.min(window.devicePixelRatio || 1, 1.5));
+      } catch (error) { /* ignore */ }
+    };
+    scene.addEventListener('renderstart', capDpr);
+    if (scene.renderer) capDpr();
+  });
 
   if (navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
     navigator.xr.isSessionSupported('immersive-ar')

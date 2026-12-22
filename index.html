@@ -31,7 +31,7 @@
   </script>
 
   <!-- Custom styles -->
-  <link rel="stylesheet" href="./css/style.css?v=4" />
+  <link rel="stylesheet" href="./css/style.css?v=5" />
 
   <!-- A-Frame must load BEFORE MindAR -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
@@ -136,21 +136,21 @@
           id="xr-scene"
           embedded
           color-space="sRGB"
-          renderer="antialias: true; alpha: true; colorManagement: true; physicallyCorrectLights: true"
-          shadow="type: pcfsoft"
+          renderer="antialias: false; alpha: true; colorManagement: true; powerPreference: high-performance"
+          shadow="type: basic"
           webxr="optionalFeatures: hit-test,local-floor,dom-overlay; overlayElement: #app;"
           loading-screen="enabled: false"
           vr-mode-ui="enabled: false"
           device-orientation-permission-ui="enabled: false"
         >
           <a-camera id="xr-camera" position="0 1.25 1.05" rotation="-40 0 0" look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
-          <a-light type="hemisphere" color="#e0f2fe" groundColor="#475569" intensity="0.85"></a-light>
+          <a-light type="hemisphere" color="#e0f2fe" groundColor="#475569" intensity="0.9"></a-light>
           <a-light
             type="directional"
             color="#ffffff"
-            intensity="1.35"
+            intensity="1.25"
             position="1.4 3.2 1.8"
-            light="castShadow: true; shadowMapWidth: 1024; shadowMapHeight: 1024; shadowCameraLeft: -1.8; shadowCameraRight: 1.8; shadowCameraTop: 1.8; shadowCameraBottom: -1.8; shadowCameraNear: 0.2; shadowCameraFar: 8; shadowBias: -0.0008"
+            light="castShadow: true; shadowMapWidth: 512; shadowMapHeight: 512; shadowCameraLeft: -1.8; shadowCameraRight: 1.8; shadowCameraTop: 1.8; shadowCameraBottom: -1.8; shadowCameraNear: 0.2; shadowCameraFar: 8; shadowBias: -0.001"
           ></a-light>
 
           <!-- Surface placement reticle (WebXR hit-test) -->
@@ -511,6 +511,6 @@
 
   </div>
 
-  <script type="module" src="./js/app.js?v=4"></script>
+  <script type="module" src="./js/app.js?v=5"></script>
 </body>
 </html>

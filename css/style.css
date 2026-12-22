@@ -656,12 +656,18 @@ body.is-xr-session,
 .ar-bottom-hint svg { width: 18px; height: 18px; color: var(--cyan); flex-shrink: 0; }
 .ar-bottom-hint b { color: #f8fafc; }
 
-/* AR mode: let the real camera feed shine through the glass panels */
-.app-shell.is-ar-mode #topbar {
-  background: linear-gradient(150deg, rgba(8, 15, 32, 0.84), rgba(8, 15, 32, 0.62));
+/* AR mode: disable expensive backdrop-filter blur over live video for 60fps mobile performance */
+.app-shell.is-ar-mode .glass-panel {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-.app-shell.is-ar-mode .workspace-inner {
-  background: linear-gradient(150deg, rgba(8, 15, 32, 0.88), rgba(8, 15, 32, 0.72));
+.app-shell.is-ar-mode #topbar {
+  background: rgba(8, 15, 32, 0.84);
+}
+.app-shell.is-ar-mode .workspace-inner,
+.app-shell.is-ar-mode .tabletop-pill,
+.app-shell.is-ar-mode .sandbox-bar {
+  background: rgba(8, 15, 32, 0.86);
 }
 
 /* ============================================================
