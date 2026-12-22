@@ -59,6 +59,7 @@ node server.js
 | **7-ب** | **امتداد المستخدم: تجربة موبايل AR-first + خادم HTTPS محلي** | ✅ مكتملة ومُختبرة | `index.html`, `css/style.css`, `js/app.js`, `server.js`, `start-server.bat`, `certs/*` |
 | 8 | الاختبار الشامل + `README.md` + تحديث `PROGRESS.md` النهائي | ✅ مكتملة | `README.md`, `PROGRESS.md` |
 | **9** | **الواقع المعزز على الترابيزة بدون بطاقة (WebXR hit-test + ظل شفاف + وضع «ترابيزتي» + إصلاح viewport الموبايل)** | ✅ مكتملة ومُختبرة | `index.html`, `css/style.css`, `js/app.js`, `PROGRESS.md` |
+| **10** | **ترقية أسلوب اللعب: 12 مرحلة، المفتاح والبوابة، بوابات الانتقال، المعاينة الليزرية للمسار، وحركة الروبوت الحية** | ✅ مكتملة ومُختبرة | `index.html`, `js/levels.js`, `js/interpreter.js`, `js/audio.js`, `js/app.js`, `CodeBot_AR_Guide_Updated.docx` |
 
 ---
 
