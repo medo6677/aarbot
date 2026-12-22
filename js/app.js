@@ -1985,8 +1985,9 @@ function fallbackToSim(message, icon = 'camera-off') {
   try { els.xrScene?.pause?.(); } catch (error) { /* ignore */ }
   try { els.simScene.play?.(); } catch (error) { /* ignore */ }
   setArOverlay(false, false);
-  updateTabletopUI();
   resetArenaVisuals();
+  setWorkspaceCollapsed(false);
+  updateTabletopUI();
   window.dispatchEvent(new Event('resize'));
   if (message) showToast(message, 'warning', icon, 5600);
 }
@@ -2005,8 +2006,9 @@ function enterSimMode() {
   try { els.xrScene?.pause?.(); } catch (error) { /* ignore */ }
   try { els.simScene.play?.(); } catch (error) { /* ignore */ }
   setArOverlay(false, false);
-  updateTabletopUI();
   resetArenaVisuals();
+  setWorkspaceCollapsed(false);
+  updateTabletopUI();
   window.dispatchEvent(new Event('resize'));
 }
 
@@ -2099,6 +2101,7 @@ function enterCardArMode() {
   try { els.arScene.play?.(); } catch (error) { /* ignore */ }
 
   resetArenaVisuals();
+  if (window.innerWidth <= 820) setWorkspaceCollapsed(true);
   updateTabletopUI();
   setArOverlay(true, false, 'جاري تشغيل الكاميرا...');
 
@@ -2141,6 +2144,7 @@ function enterArMode({ preferredBackend = null } = {}) {
   try { els.xrScene?.play?.(); } catch (error) { /* ignore */ }
 
   resetArenaVisuals();
+  if (window.innerWidth <= 820) setWorkspaceCollapsed(true);
 
   // Prefer native WebXR tabletop hit-test when supported (Android Chrome/Edge)
   if (state.xrSupported && els.xrScene && typeof els.xrScene.enterAR === 'function') {
