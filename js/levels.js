@@ -218,6 +218,144 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 6,
+    title: 'متاهة الجدران',
+    concept: 'التوجيه بين الممرات',
+    hint: 'اتبع الممر المفتوح بين الجدران وبدّل بين اليمين واليسار لجمع البطاريات الثلاث.',
+    par: 11,
+    grid: [
+      [0, 0, 3, 1, 0], // battery (2,0), wall (3,0)
+      [0, 1, 0, 1, 0], // walls (1,1),(3,1)
+      [3, 1, 0, 0, 3], // batteries (0,2),(4,2), wall (1,2)
+      [0, 1, 1, 0, 0], // walls (1,3),(2,3)
+      [0, 0, 0, 0, 0], // start (0,4) North
+    ],
+    start: { x: 0, z: 4, dir: DIR.NORTH },
+    referenceSolution: {
+      program: [
+        { type: 'repeat', count: 4, children: [{ type: 'forward' }] },
+        { type: 'right' },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+        { type: 'right' },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+        { type: 'left' },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+      ],
+    },
+  },
+  {
+    id: 7,
+    title: 'القفز المزدوج',
+    concept: 'تجاوز سلاسل الصخور',
+    hint: 'استخدم «كرر» مع «اقفز» لعبور الصخور المتتالية ثم التفّ نحو بقية البطاريات.',
+    par: 9,
+    grid: [
+      [0, 0, 3, 0, 0], // battery (2,0)
+      [0, 1, 2, 1, 0], // walls (1,1),(3,1), rock (2,1)
+      [0, 0, 3, 0, 3], // batteries (2,2),(4,2)
+      [0, 1, 1, 1, 2], // walls (1,3),(2,3),(3,3), rock (4,3)
+      [0, 2, 0, 2, 3], // rocks (1,4),(3,4), battery (4,4)
+    ],
+    start: { x: 0, z: 4, dir: DIR.EAST },
+    referenceSolution: {
+      program: [
+        { type: 'repeat', count: 2, children: [{ type: 'jump' }] },
+        { type: 'left' },
+        { type: 'jump' },
+        { type: 'left' },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+        { type: 'right' },
+        { type: 'jump' },
+      ],
+    },
+  },
+  {
+    id: 8,
+    title: 'السلالم المتكررة',
+    concept: 'اكتشاف النمط المتكرر',
+    hint: 'البطاريات الثماني مرتبة كدرج منتظم — صمّم خطوة درج واحدة وكررها 4 مرات!',
+    par: 5,
+    grid: [
+      [1, 1, 1, 3, 3],
+      [1, 1, 3, 3, 1],
+      [1, 3, 3, 1, 1],
+      [3, 3, 1, 1, 1],
+      [0, 1, 1, 1, 1], // start (0,4) North
+    ],
+    start: { x: 0, z: 4, dir: DIR.NORTH },
+    referenceSolution: {
+      program: [
+        {
+          type: 'repeat',
+          count: 4,
+          children: [
+            { type: 'forward' },
+            { type: 'right' },
+            { type: 'forward' },
+            { type: 'left' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 9,
+    title: 'الحلقات المتداخلة',
+    concept: 'التكرار المتداخل (Nested Loops)',
+    hint: 'ضع «كرر 2 [اقفز]» مع «دوران لليمين» داخل حلقة كبرى من 4 مرات لتطوف حول الساحة!',
+    par: 4,
+    grid: [
+      [0, 2, 3, 2, 3], // start (0,0) East
+      [1, 1, 1, 1, 2],
+      [3, 1, 0, 1, 3],
+      [2, 1, 1, 1, 2],
+      [3, 2, 3, 2, 3],
+    ],
+    start: { x: 0, z: 0, dir: DIR.EAST },
+    referenceSolution: {
+      program: [
+        {
+          type: 'repeat',
+          count: 4,
+          children: [
+            { type: 'repeat', count: 2, children: [{ type: 'jump' }] },
+            { type: 'right' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 10,
+    title: 'القلعة الكبرى',
+    concept: 'الاختبار الشامل للمبرمج البطل',
+    hint: 'ممر ضيّق تحرسه الجدران والصخور — اجمع كل البطاريات الخمس بأقل عدد من الكتل!',
+    par: 13,
+    grid: [
+      [3, 2, 3, 1, 3], // batteries (0,0),(2,0),(4,0)
+      [0, 1, 0, 1, 2],
+      [2, 1, 3, 0, 3], // batteries (2,2),(4,2)
+      [0, 1, 2, 1, 1],
+      [0, 0, 0, 0, 0], // start (0,4) North
+    ],
+    start: { x: 0, z: 4, dir: DIR.NORTH },
+    referenceSolution: {
+      program: [
+        { type: 'forward' },
+        { type: 'jump' },
+        { type: 'forward' },
+        { type: 'right' },
+        { type: 'jump' },
+        { type: 'right' },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+        { type: 'left' },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+        { type: 'left' },
+        { type: 'jump' },
+      ],
+    },
+  },
 ];
 
 /** Returns a fresh copy of a level grid. */
