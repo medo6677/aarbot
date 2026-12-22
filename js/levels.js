@@ -24,6 +24,9 @@ export const CELL = Object.freeze({
   WALL: 1,
   ROCK: 2,
   BATTERY: 3,
+  KEY: 4,
+  GATE: 5,
+  PORTAL: 6,
 });
 
 export const DIR = Object.freeze({
@@ -356,6 +359,63 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 11,
+    title: 'البوابة المقفلة',
+    concept: 'المفاتيح والحالة المنطقية',
+    hint: 'اقفز لالتقاط المفتاح الذهبي أولاً حتى تنفتح بوابة الليزر الحمراء وتصل للبطاريتين!',
+    par: 12,
+    grid: [
+      [3, 0, 0, 0, 3], // batteries (0,0),(4,0)
+      [1, 1, 5, 1, 1], // walls + locked gate at (2,1)
+      [0, 0, 2, 0, 0], // rock at (2,2)
+      [0, 1, 0, 1, 0], // walls (1,3),(3,3)
+      [0, 2, 4, 0, 0], // start (0,4) East, rock (1,4), key (2,4)
+    ],
+    start: { x: 0, z: 4, dir: DIR.EAST },
+    referenceSolution: {
+      program: [
+        { type: 'jump' },
+        { type: 'left' },
+        { type: 'forward' },
+        { type: 'jump' },
+        { type: 'forward' },
+        { type: 'left' },
+        { type: 'forward' },
+        { type: 'forward' },
+        { type: 'right' },
+        { type: 'right' },
+        { type: 'repeat', count: 4, children: [{ type: 'forward' }] },
+      ],
+    },
+  },
+  {
+    id: 12,
+    title: 'بوابات الزمن',
+    concept: 'الانتقال الكمّي والتحدي الأسطوري',
+    hint: 'اجمع البطارية الأولى ثم التقط المفتاح الذهبي وادخل البوابة البنفسجية لتنتقل عبر الفضاء!',
+    par: 12,
+    grid: [
+      [3, 1, 6, 5, 3], // battery (0,0), portal B (2,0), gate (3,0), battery (4,0)
+      [0, 1, 1, 1, 1], // walls
+      [0, 0, 4, 0, 6], // key (2,2), portal A (4,2)
+      [2, 1, 1, 1, 0], // rock (0,3)
+      [0, 0, 0, 0, 0], // start (0,4) North
+    ],
+    start: { x: 0, z: 4, dir: DIR.NORTH },
+    referenceSolution: {
+      program: [
+        { type: 'jump' },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+        { type: 'right' },
+        { type: 'right' },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+        { type: 'left' },
+        { type: 'repeat', count: 4, children: [{ type: 'forward' }] },
+        { type: 'repeat', count: 2, children: [{ type: 'forward' }] },
+      ],
+    },
+  },
 ];
 
 /** Returns a fresh copy of a level grid. */
@@ -418,6 +478,9 @@ export function collisionReasonAr(reason) {
       return 'لا يمكن القفز فوق جدار عالٍ!';
     case 'jump-rock':
       return 'لا يمكن الهبوط فوق صخرة!';
+    case 'gate':
+    case 'jump-gate':
+      return 'البوابة مقفلة! التقط المفتاح الذهبي أولاً لفتحها.';
     default:
       return 'حدث تصادم! صحّح البرنامج وحاول مرة أخرى.';
   }

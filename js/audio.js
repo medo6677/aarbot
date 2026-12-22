@@ -179,6 +179,19 @@ export class SoundEngine {
     });
   }
 
+  /** Golden key collected + gate unlocked chime. */
+  keyUnlock() {
+    [659.25, 880, 1174.66, 1318.51].forEach((freq, i) => {
+      this._tone({ freq, type: 'triangle', duration: 0.16, gain: 0.085, delay: i * 0.06 });
+    });
+  }
+
+  /** Quantum portal warp sound. */
+  portal() {
+    this._tone({ freq: 320, endFreq: 960, type: 'sine', duration: 0.24, gain: 0.09 });
+    this._tone({ freq: 640, endFreq: 1480, type: 'triangle', duration: 0.22, gain: 0.04, delay: 0.05 });
+  }
+
   /** Gentle error / invalid-program sound. */
   error() {
     this._tone({ freq: 300, endFreq: 220, type: 'square', duration: 0.1, gain: 0.055 });

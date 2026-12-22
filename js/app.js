@@ -22,6 +22,7 @@ import {
   Interpreter,
   countBlocks,
   validateProgram,
+  simulatePath,
   MAX_REPEAT_DEPTH,
 } from './interpreter.js';
 import { SoundEngine } from './audio.js';
@@ -389,9 +390,12 @@ function createArenaRenderer({ sceneEl, rootEl, surfaceMode = 'board' }) {
   let robotModel = null;
   let robotRing = null;
   let gridGroup = null;
+  let pathGroup = null;
   let gridVisible = true;
   let robotAngle = 0;
   let batteryEls = new Map();
+  let keyEls = new Map();
+  let gateEls = new Map();
   const activeTweens = new Set();
 
   const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);
@@ -548,6 +552,60 @@ function createArenaRenderer({ sceneEl, rootEl, surfaceMode = 'board' }) {
     return { outer, inner };
   }
 
+  function buildKey(x, z) {
+    const outer = createEntity('a-entity', {
+      class: 'key-outer',
+      position: `${worldX(x)} 0.62 ${worldZ(z)}`,
+    });
+    const inner = createEntity('a-entity', {
+      'animation__spin': 'property: rotation; from: 0 0 0; to: 0 360 0; loop: true; dur: 2200; easing: linear',
+      'animation__float': 'property: position; from: 0 -0.05 0; to: 0 0.06 0; dir: alternate; loop: true; dur: 1100; easing: easeInOutSine',
+    });
+    inner.appendChild(prim('torus', 'radius: 0.14; radiusTubular: 0.032', 'color: #fbbf24; metalness: 0.7; roughness: 0.25; emissive: #f59e0b; emissiveIntensity: 0.9', { position: '0 0.12 0' }));
+    inner.appendChild(prim('cylinder', 'radius: 0.03; height: 0.26', 'color: #fde68a; metalness: 0.7; roughness: 0.25; emissive: #f59e0b; emissiveIntensity: 0.8', { position: '0 -0.08 0' }));
+    inner.appendChild(prim('box', 'width: 0.12; height: 0.04; depth: 0.04', 'color: #fde68a; emissive: #f59e0b; emissiveIntensity: 0.8', { position: '0.07 -0.15 0' }));
+    outer.appendChild(inner);
+    return { outer, inner };
+  }
+
+  function buildGate(x, z) {
+    const group = createEntity('a-entity', {
+      class: 'gate-outer',
+      position: `${worldX(x)} 0 ${worldZ(z)}`,
+    });
+    const postMat = 'color: #334155; metalness: 0.6; roughness: 0.4';
+    group.appendChild(prim('cylinder', 'radius: 0.08; height: 0.95', postMat, { position: '-0.38 0.475 0' }));
+    group.appendChild(prim('cylinder', 'radius: 0.08; height: 0.95', postMat, { position: '0.38 0.475 0' }));
+    const laserMat = 'color: #ef4444; emissive: #ef4444; emissiveIntensity: 1.4; opacity: 0.82; transparent: true';
+    group.appendChild(prim('cylinder', 'radius: 0.028; height: 0.72', laserMat, { position: '0 0.32 0', rotation: '0 0 90' }));
+    group.appendChild(prim('cylinder', 'radius: 0.028; height: 0.72', laserMat, { position: '0 0.56 0', rotation: '0 0 90' }));
+    group.appendChild(prim('cylinder', 'radius: 0.028; height: 0.72', laserMat, { position: '0 0.8 0', rotation: '0 0 90' }));
+    return group;
+  }
+
+  function buildPortal(x, z) {
+    const group = createEntity('a-entity', {
+      class: 'portal-outer',
+      position: `${worldX(x)} 0.03 ${worldZ(z)}`,
+    });
+    group.appendChild(prim(
+      'torus',
+      'radius: 0.34; radiusTubular: 0.04; segmentsTubular: 28',
+      'color: #a855f7; emissive: #a855f7; emissiveIntensity: 1.3; opacity: 0.9; transparent: true',
+      {
+        rotation: '-90 0 0',
+        'animation__spin': 'property: rotation; from: -90 0 0; to: -90 360 0; loop: true; dur: 2400; easing: linear',
+      },
+    ));
+    group.appendChild(prim(
+      'circle',
+      'radius: 0.28',
+      'color: #c084fc; shader: flat; opacity: 0.45; transparent: true',
+      { rotation: '-90 0 0', position: '0 0.01 0' },
+    ));
+    return group;
+  }
+
   function buildRobot() {
     const root = createEntity('a-entity', { class: 'robot-root' });
 
@@ -567,7 +625,10 @@ function createArenaRenderer({ sceneEl, rootEl, surfaceMode = 'board' }) {
     );
     root.appendChild(shadow);
 
-    const model = createEntity('a-entity', { class: 'robot-model' });
+    const model = createEntity('a-entity', {
+      class: 'robot-model',
+      'animation__idle': 'property: position; from: 0 0 0; to: 0 0.035 0; dir: alternate; loop: true; dur: 1400; easing: easeInOutSine',
+    });
 
     // Feet
     model.appendChild(prim(
@@ -723,6 +784,8 @@ function createArenaRenderer({ sceneEl, rootEl, surfaceMode = 'board' }) {
     stopAnimations();
     level = newLevel;
     batteryEls = new Map();
+    keyEls = new Map();
+    gateEls = new Map();
     rootEl.innerHTML = '';
 
     const arena = createEntity('a-entity', { class: 'arena-group' });
@@ -815,11 +878,26 @@ function createArenaRenderer({ sceneEl, rootEl, surfaceMode = 'board' }) {
           if (isTabletop) outer.setAttribute('cast-shadow-tree', '');
           arena.appendChild(outer);
           batteryEls.set(`${x},${z}`, { outer, inner });
+        } else if (cell === CELL.KEY) {
+          const { outer, inner } = buildKey(x, z);
+          if (isTabletop) outer.setAttribute('cast-shadow-tree', '');
+          arena.appendChild(outer);
+          keyEls.set(`${x},${z}`, { outer, inner });
+        } else if (cell === CELL.GATE) {
+          const gate = buildGate(x, z);
+          if (isTabletop) gate.setAttribute('cast-shadow-tree', '');
+          arena.appendChild(gate);
+          gateEls.set(`${x},${z}`, gate);
+        } else if (cell === CELL.PORTAL) {
+          arena.appendChild(buildPortal(x, z));
         }
       }
     }
 
     if (isTabletop) arena.appendChild(gridGroup);
+
+    pathGroup = createEntity('a-entity', { class: 'path-preview-group' });
+    arena.appendChild(pathGroup);
 
     const robot = buildRobot();
     robotRoot = robot.root;
@@ -949,6 +1027,104 @@ function createArenaRenderer({ sceneEl, rootEl, surfaceMode = 'board' }) {
     });
   }
 
+  function setPathPreview(simResult) {
+    if (!pathGroup) return;
+    pathGroup.innerHTML = '';
+    if (!simResult || !simResult.segments || !simResult.segments.length) return;
+    for (const seg of simResult.segments) {
+      const fx = worldX(seg.from.x);
+      const fz = worldZ(seg.from.z);
+      const tx = worldX(seg.to.x);
+      const tz = worldZ(seg.to.z);
+      const dx = tx - fx;
+      const dz = tz - fz;
+      const len = Math.hypot(dx, dz);
+      const angleY = (-Math.atan2(dz, dx) * 180) / Math.PI;
+      const color = seg.isJump ? '#fbbf24' : '#38bdf8';
+      pathGroup.appendChild(prim(
+        'box',
+        `width: ${Math.max(0.1, len - 0.14).toFixed(3)}; height: 0.015; depth: 0.06`,
+        `color: ${color}; shader: flat; opacity: 0.72; transparent: true`,
+        {
+          position: `${(fx + tx) / 2} ${seg.isJump ? 0.14 : 0.035} ${(fz + tz) / 2}`,
+          rotation: `0 ${angleY.toFixed(1)} 0`,
+        },
+      ));
+      pathGroup.appendChild(prim(
+        'circle',
+        'radius: 0.11',
+        `color: ${color}; shader: flat; opacity: 0.65; transparent: true`,
+        { position: `${tx} 0.032 ${tz}`, rotation: '-90 0 0' },
+      ));
+    }
+    if (simResult.collisionAt) {
+      const cx = worldX(simResult.collisionAt.x);
+      const cz = worldZ(simResult.collisionAt.z);
+      pathGroup.appendChild(prim(
+        'ring',
+        'radiusInner: 0.18; radiusOuter: 0.25',
+        'color: #ef4444; shader: flat; opacity: 0.9; transparent: true',
+        { position: `${cx} 0.04 ${cz}`, rotation: '-90 0 0' },
+      ));
+    }
+  }
+
+  function collectKey(x, z, gatesOpened = [], duration = 260) {
+    const entry = keyEls.get(`${x},${z}`);
+    const promises = [];
+    if (entry) {
+      const { outer } = entry;
+      promises.push(tween(duration, (p) => {
+        outer.object3D.scale.setScalar(Math.max(0.001, 1 - p));
+        outer.object3D.position.y = 0.62 + 0.45 * p;
+      }, easeOutCubic).then((c) => {
+        outer.object3D.visible = false;
+        return c;
+      }));
+    }
+    for (const g of gatesOpened) {
+      const gateEl = gateEls.get(`${g.x},${g.z}`);
+      if (gateEl) {
+        promises.push(tween(duration, (p) => {
+          gateEl.object3D.scale.set(1, Math.max(0.001, 1 - p), 1);
+        }, easeOutCubic).then((c) => {
+          gateEl.object3D.visible = false;
+          return c;
+        }));
+      }
+    }
+    return promises.length ? Promise.all(promises) : Promise.resolve(true);
+  }
+
+  function teleportRobot(from, to, duration = 340) {
+    if (!robotRoot || !robotModel) return Promise.resolve(false);
+    const half = duration / 2;
+    return tween(half, (p) => {
+      robotModel.object3D.scale.setScalar(Math.max(0.05, 1 - p));
+    }, easeInOutQuad).then(() => {
+      robotRoot.object3D.position.set(worldX(to.x), 0, worldZ(to.z));
+      return tween(half, (p) => {
+        robotModel.object3D.scale.setScalar(Math.max(0.05, p));
+      }, easeOutCubic);
+    }).then((c) => {
+      robotModel.object3D.scale.setScalar(1);
+      return c;
+    });
+  }
+
+  function celebrateRobot(duration = 700) {
+    if (!robotModel) return Promise.resolve(false);
+    const startRot = robotAngle;
+    return tween(duration, (p) => {
+      robotModel.object3D.rotation.y = startRot + p * Math.PI * 2;
+      robotModel.object3D.position.y = Math.sin(p * Math.PI) * 0.45;
+    }, easeInOutQuad).then((c) => {
+      robotModel.object3D.rotation.y = startRot;
+      robotModel.object3D.position.y = 0;
+      return c;
+    });
+  }
+
   return {
     sceneEl,
     rootEl,
@@ -959,6 +1135,10 @@ function createArenaRenderer({ sceneEl, rootEl, surfaceMode = 'board' }) {
     rotateRobot,
     bumpRobot,
     collectBattery,
+    collectKey,
+    teleportRobot,
+    celebrateRobot,
+    setPathPreview,
     setGridVisible,
     getLevel: () => level,
     getRobotWorldPosition: () => (robotRoot ? robotRoot.object3D.position.clone() : null),
@@ -1344,6 +1524,19 @@ function updateRunButton() {
   refreshIcons();
 }
 
+function updatePathPreview() {
+  if (state.running) {
+    simRenderer?.setPathPreview?.(null);
+    arRenderer?.setPathPreview?.(null);
+    xrRenderer?.setPathPreview?.(null);
+    return;
+  }
+  const simResult = state.program.length ? simulatePath(state.program, state.level) : null;
+  simRenderer?.setPathPreview?.(simResult);
+  arRenderer?.setPathPreview?.(simResult);
+  xrRenderer?.setPathPreview?.(simResult);
+}
+
 function renderQueue({ scrollToEnd = false } = {}) {
   sanitizeOpenStack();
   if (!state.program.length) {
@@ -1355,6 +1548,7 @@ function renderQueue({ scrollToEnd = false } = {}) {
   els.blockCount.textContent = String(countBlocks(state.program));
   updateRepeatChip();
   updateEditingLock();
+  updatePathPreview();
   if (scrollToEnd) els.programQueue.scrollTop = els.programQueue.scrollHeight;
 }
 
@@ -1624,6 +1818,7 @@ async function handleRunClick() {
     onStart({ state: snapshot }) {
       updateBatteryUI(0, snapshot.total);
       state.lastState = snapshot;
+      renderer.setPathPreview?.(null);
     },
 
     onHighlight(nodeId, ancestors) {
@@ -1636,6 +1831,10 @@ async function handleRunClick() {
 
     onCollect({ collected, total }) {
       updateBatteryUI(collected, total);
+    },
+
+    onKeyUnlock() {
+      showToast('تم التقاط المفتاح الذهبي وفتح بوابات الليزر!', 'success', 'key-round', 2600);
     },
 
     onCollision({ reason, message, nodeId }) {
@@ -1679,6 +1878,7 @@ async function handleRunClick() {
       saveProgress();
       updateLevelStarsMini();
       sound.victory();
+      renderer.celebrateRobot?.(680);
 
       cancelPendingWinModal();
       winModalTimer = setTimeout(() => {
@@ -2479,7 +2679,14 @@ function bindEvents() {
     } else if (state.sandboxTool === 'erase') {
       if (!isStart) state.level.grid[z][x] = CELL.EMPTY;
     } else if (!isStart) {
-      const map = { battery: CELL.BATTERY, rock: CELL.ROCK, wall: CELL.WALL };
+      const map = {
+        battery: CELL.BATTERY,
+        rock: CELL.ROCK,
+        wall: CELL.WALL,
+        key: CELL.KEY,
+        gate: CELL.GATE,
+        portal: CELL.PORTAL,
+      };
       state.level.grid[z][x] = map[state.sandboxTool] ?? CELL.EMPTY;
     }
     sound.click();

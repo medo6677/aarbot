@@ -174,10 +174,34 @@ function inBounds(x, z) {
   return x >= 0 && x < GRID_SIZE && z >= 0 && z < GRID_SIZE;
 }
 
+function findOtherPortal(grid, x, z) {
+  for (let pz = 0; pz < GRID_SIZE; pz += 1) {
+    for (let px = 0; px < GRID_SIZE; px += 1) {
+      if ((px !== x || pz !== z) && grid[pz][px] === CELL.PORTAL) {
+        return { x: px, z: pz };
+      }
+    }
+  }
+  return null;
+}
+
+function openAllGates(grid) {
+  const opened = [];
+  for (let gz = 0; gz < GRID_SIZE; gz += 1) {
+    for (let gx = 0; gx < GRID_SIZE; gx += 1) {
+      if (grid[gz][gx] === CELL.GATE) {
+        grid[gz][gx] = CELL.EMPTY;
+        opened.push({ x: gx, z: gz });
+      }
+    }
+  }
+  return opened;
+}
+
 /**
  * Plans a single atomic command against the current state without mutating it.
  * Returns either { ok:false, reason, from } or
- * { ok:true, type, from, to, collected, mid? }.
+ * { ok:true, type, from, to, collected, collectedKey, teleportTo, mid? }.
  */
 export function planCommand(state, cmd) {
   const from = { x: state.x, z: state.z, dir: state.dir };
@@ -190,6 +214,8 @@ export function planCommand(state, cmd) {
       from,
       to: { x: state.x, z: state.z, dir },
       collected: null,
+      collectedKey: null,
+      teleportTo: null,
     };
   }
 
@@ -202,12 +228,15 @@ export function planCommand(state, cmd) {
     const cell = state.grid[nz][nx];
     if (cell === CELL.WALL) return { ok: false, reason: 'wall', from };
     if (cell === CELL.ROCK) return { ok: false, reason: 'rock', from };
+    if (cell === CELL.GATE) return { ok: false, reason: 'gate', from };
     return {
       ok: true,
       type: 'forward',
       from,
       to: { x: nx, z: nz, dir: state.dir },
       collected: cell === CELL.BATTERY ? { x: nx, z: nz } : null,
+      collectedKey: cell === CELL.KEY ? { x: nx, z: nz } : null,
+      teleportTo: cell === CELL.PORTAL ? findOtherPortal(state.grid, nx, nz) : null,
     };
   }
 
@@ -221,10 +250,12 @@ export function planCommand(state, cmd) {
 
     const midCell = state.grid[mz][mx];
     if (midCell === CELL.WALL) return { ok: false, reason: 'jump-wall', from };
+    if (midCell === CELL.GATE) return { ok: false, reason: 'jump-gate', from };
 
     const destCell = state.grid[nz][nx];
     if (destCell === CELL.WALL) return { ok: false, reason: 'jump-wall', from };
     if (destCell === CELL.ROCK) return { ok: false, reason: 'jump-rock', from };
+    if (destCell === CELL.GATE) return { ok: false, reason: 'jump-gate', from };
 
     return {
       ok: true,
@@ -233,6 +264,8 @@ export function planCommand(state, cmd) {
       to: { x: nx, z: nz, dir: state.dir },
       mid: { x: mx, z: mz },
       collected: destCell === CELL.BATTERY ? { x: nx, z: nz } : null,
+      collectedKey: destCell === CELL.KEY ? { x: nx, z: nz } : null,
+      teleportTo: destCell === CELL.PORTAL ? findOtherPortal(state.grid, nx, nz) : null,
     };
   }
 
@@ -256,9 +289,58 @@ export function applyCommand(state, cmd) {
     state.grid[plan.collected.z][plan.collected.x] = CELL.EMPTY;
     state.collected += 1;
   }
+  if (plan.collectedKey) {
+    state.grid[plan.collectedKey.z][plan.collectedKey.x] = CELL.EMPTY;
+    openAllGates(state.grid);
+  }
+  if (plan.teleportTo) {
+    state.x = plan.teleportTo.x;
+    state.z = plan.teleportTo.z;
+  }
 
   const win = state.collected >= state.total;
   return { status: win ? 'win' : 'ok', reason: null, plan };
+}
+
+/** Simulates the current program without side effects to draw a live path preview. */
+export function simulatePath(program, level) {
+  const flat = flattenProgram(program, MAX_STEPS);
+  if (!flat || !flat.length) return { segments: [], collisionAt: null };
+  const sim = createInitialState(level);
+  const segments = [];
+  let collisionAt = null;
+  for (const step of flat) {
+    const plan = planCommand(sim, step.type);
+    if (!plan.ok) {
+      collisionAt = { x: sim.x, z: sim.z, dir: sim.dir, reason: plan.reason };
+      break;
+    }
+    if (plan.from.x !== plan.to.x || plan.from.z !== plan.to.z) {
+      segments.push({
+        from: { x: plan.from.x, z: plan.from.z },
+        to: { x: plan.to.x, z: plan.to.z },
+        isJump: plan.type === 'jump',
+        teleportTo: plan.teleportTo,
+      });
+    }
+    sim.x = plan.to.x;
+    sim.z = plan.to.z;
+    sim.dir = plan.to.dir;
+    if (plan.collected) {
+      sim.grid[plan.collected.z][plan.collected.x] = CELL.EMPTY;
+      sim.collected += 1;
+    }
+    if (plan.collectedKey) {
+      sim.grid[plan.collectedKey.z][plan.collectedKey.x] = CELL.EMPTY;
+      openAllGates(sim.grid);
+    }
+    if (plan.teleportTo) {
+      sim.x = plan.teleportTo.x;
+      sim.z = plan.teleportTo.z;
+    }
+    if (sim.collected >= sim.total) break;
+  }
+  return { segments, collisionAt };
 }
 
 /** Star rating from used blocks vs par. */
@@ -358,6 +440,14 @@ export class Interpreter {
         state.grid[plan.collected.z][plan.collected.x] = CELL.EMPTY;
         state.collected += 1;
       }
+      if (plan.collectedKey) {
+        state.grid[plan.collectedKey.z][plan.collectedKey.x] = CELL.EMPTY;
+        plan.gatesOpened = openAllGates(state.grid);
+      }
+      if (plan.teleportTo) {
+        state.x = plan.teleportTo.x;
+        state.z = plan.teleportTo.z;
+      }
 
       let animMs = 320;
       let soundLead = null;
@@ -406,6 +496,27 @@ export class Interpreter {
           collected: state.collected,
           total: state.total,
         });
+      }
+
+      if (plan.collectedKey) {
+        try {
+          await renderer.collectKey?.(plan.collectedKey.x, plan.collectedKey.z, plan.gatesOpened || [], 260);
+        } catch (error) {
+          console.warn('collectKey animation failed', error);
+        }
+        if (isStale()) return { status: 'cancelled' };
+        sound?.keyUnlock?.();
+        callbacks.onKeyUnlock?.();
+      }
+
+      if (plan.teleportTo) {
+        sound?.portal?.();
+        try {
+          await renderer.teleportRobot?.(plan.to, plan.teleportTo, 340);
+        } catch (error) {
+          console.warn('teleport animation failed', error);
+        }
+        if (isStale()) return { status: 'cancelled' };
       }
 
       callbacks.onState?.(snapshotState(state));
